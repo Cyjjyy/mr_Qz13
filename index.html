@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <!-- 动画混合器 -->
+    <script src="https://unpkg.com/aframe-extras.animation-mixer@6.1.1/dist/aframe-extras.animation-mixer.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MinAR with Animation</title>
+    <style>
+        body { margin: 0; overflow: hidden; }
+        #loading {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 20px;
+            border-radius: 5px;
+            z-index: 1000;
+            font-family: Arial, sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">加载中...</div>
+    
+    <a-scene mindar-image="imageTargetSrc: ./targets.mind" vr-mode-ui="enabled:false" device-orientation-permission-ui="enabled:false" renderer="colorManagement: true;">
+        <a-assets>
+            <!-- 共享模型 -->
+            <a-asset-item id="shared-model" src="./Share/untitled.glb"></a-asset-item>
+            <!-- 其他独立模型 -->
+            <a-asset-item id="model-1" src="./independent/model1.glb"></a-asset-item>
+            <a-asset-item id="model-2" src="./independent/model2.glb"></a-asset-item>
+            <!-- 可以添加更多模型 -->
+        </a-assets>
+        
+        <a-camera position="0 0 0" look-controls="enabled:false"></a-camera>
+        
+        <!-- 方案1：多个目标共享同一模型 -->
+        <!-- 目标0：显示共享模型 -->
+        <a-entity mindar-image-target="targetIndex:0">
+            <a-gltf-model id="target-0-model" rotation="0 0 0" position="0 0 0" scale="1 1 1" src="#shared-model" animation-mixer="loop: repeat; clampWhenFinished: false"></a-gltf-model>
+        </a-entity>
+        
+        <!-- 目标1：也显示共享模型 -->
+        <a-entity mindar-image-target="targetIndex:1">
+            <a-gltf-model id="target-1-model" rotation="0 0 0" position="0 0 0" scale="1 1 1" src="#shared-model" animation-mixer="loop: repeat; clampWhenFinished: false"></a-gltf-model>
+        </a-entity>
+        
+        <!-- 方案2：不同目标显示不同模型 -->
+        <!-- 目标2：显示model1 -->
+        <a-entity mindar-image-target="targetIndex:2">
+            <a-gltf-model id="target-2-model" rotation="0 0 0" position="0 0 0" scale="1 1 1" src="#model-1" animation-mixer="loop: repeat; clampWhenFinished: false"></a-gltf-model>
+        </a-entity>
+        
+        <!-- 目标3：显示model2 -->
+        <a-entity mindar-image-target="targetIndex:3">
+            <a-gltf-model id="target-3-model" rotation="0 0 0" position="0 0 0" scale="1 1 1" src="#model-2" animation-mixer="loop: repeat; clampWhenFinished: false"></a-gltf-model>
+        </a-entity>
+        
+        <a-entity mindar-image-target="targetIndex:4">
+            <a-gltf-model id="target-4-model" rotation="0 0 0" position="0 0 0" scale="1 1 1" src="#model-2" animation-mixer="loop: repeat; clampWhenFinished: false"></a-gltf-model>
+        </a-entity>
+        
+        <!-- 可以继续添加更多目标 -->
+    </a-scene>
+    
+    <script>
+        // 等待场景加载完成
+        document.querySelector('a-scene').addEventListener('loaded', function() {
+            console.log('场景已加载');
+            
+            // 收集所有模型
+            const models = [
+                document.querySelector('#target-0-model'),
+                document.querySelector('#target-1-model'),
+                document.querySelector('#target-2-model'),
+                document.querySelector('#target-3-model'),
+                document.querySelector('#target-4-model')
+            ];
+            
+            // 为每个模型添加动画监听
+            models.forEach((model, index) => {
+                if (!model) return;
+                
+                // 检查模型是否加载
+                model.addEventListener('model-loaded', function() {
+                    console.log(`目标 ${index} 模型已加载`);
+                    
+                    // 获取模型的所有动画
+                    const animations = model.getObject3D('mesh');
+                    if (animations && animations.animations) {
+                        console.log(`目标 ${index} 找到动画数量:`, animations.animations.length);
+                        animations.animations.forEach((anim, animIndex) => {
+                            console.log(`目标 ${index} 动画 ${animIndex}:`, anim.name);
+                        });
+                    } else {
+                        console.warn(`目标 ${index} 模型没有找到动画`);
+                    }
+                });
+            });
+            
+            // 当识别到特定目标时播放对应动画
+            document.querySelector('a-scene').addEventListener('targetFound', function(event) {
+                const targetIndex = event.detail.targetIndex;
+                console.log(`目标 ${targetIndex} 识别成功`);
+                
+                // 根据目标索引找到对应模型
+                const modelId = `target-${targetIndex}-model`;
+                const model = document.querySelector(`#${modelId}`);
+                
+                if (model) {
+                    const mixer = model.components['animation-mixer'];
+                    if (mixer) {
+                        console.log(`播放目标 ${targetIndex} 的动画`);
+                        mixer.playAll();
+                    }
+                }
+            });
+            
+            // 目标丢失时暂停对应动画
+            document.querySelector('a-scene').addEventListener('targetLost', function(event) {
+                const targetIndex = event.detail.targetIndex;
+                console.log(`目标 ${targetIndex} 丢失`);
+                
+                // 根据目标索引找到对应模型
+                const modelId = `target-${targetIndex}-model`;
+                const model = document.querySelector(`#${modelId}`);
+                
+                if (model) {
+                    const mixer = model.components['animation-mixer'];
+                    if (mixer) {
+                        console.log(`暂停目标 ${targetIndex} 的动画`);
+                        mixer.stopAll();
+                    }
+                }
+            });
+            
+            // 监听所有目标找到事件
+            document.querySelector('a-scene').addEventListener('targetsFound', function(event) {
+                console.log('找到的目标:', event.detail.targets);
+                document.getElementById('loading').style.display = 'none';
+            });
+            
+            // 所有目标丢失
+            document.querySelector('a-scene').addEventListener('targetsLost', function(event) {
+                console.log('所有目标丢失');
+            });
+            
+            // 隐藏加载提示
+            setTimeout(() => {
+                document.getElementById('loading').style.display = 'none';
+            }, 3000);
+        });
+        
+        // 错误处理
+        document.querySelector('a-scene').addEventListener('error', function(e) {
+            console.error('场景错误:', e.detail);
+            document.getElementById('loading').textContent = '加载出错，请刷新页面';
+        });
+        
+        // 全局错误处理
+        window.addEventListener('error', function(e) {
+            console.error('全局错误:', e.error);
+        });
+    </script>
+</body>
+</html>
